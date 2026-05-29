@@ -1,0 +1,28 @@
+# Laguna XS.2 MoE-to-dense conversion
+# 33B total / 3B active, 256 experts, top-8, expert_intermediate=512, shared expert
+# Dense FFN: d_dense = 8 * 512 + 512 (shared) = 4608
+
+model_id: "poolside/Laguna-XS.2-FP8"
+torch_dtype: "bfloat16"
+output_dir: "checkpoints/laguna_dense"
+
+calibration_data: "data/prompts/python_smoke.jsonl"
+max_calib_sequences: 512
+calib_seq_length: 2048
+calib_batch_size: 2   # smaller batch for large model
+
+conversion:
+  scoring_method: "do_acp"
+  K: null               # K=8 (pure pruning, paper's best)
+  grouping_method: "round_robin"
+  scaling_method: "uniform"
+
+distillation:
+  dataset: "HuggingFaceFW/fineweb-edu"
+  total_steps: 200
+  learning_rate: 1.0e-4
+  min_lr: 1.0e-5
+  warmup_steps: 20
+  batch_size: 2
+  seq_length: 4096
+  loss_type: "forward_kl"

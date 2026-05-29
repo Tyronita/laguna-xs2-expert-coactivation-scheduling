@@ -1,0 +1,43 @@
+# MoE-to-dense conversion configuration
+# Based on: "Pruning and Distilling MoE into Dense Language Models" (KRAFTON, 2026)
+
+model_id: "Qwen/Qwen3-30B-A3B"
+torch_dtype: "bfloat16"
+output_dir: "checkpoints/dense_student"
+
+# Calibration
+calibration_data: "data/prompts/python_smoke.jsonl"
+max_calib_sequences: 512
+calib_seq_length: 2048
+calib_batch_size: 4
+
+# Conversion (Algorithm 1)
+conversion:
+  # Scoring method: sf, pp, ps, cp, acp, do_cp, do_acp
+  # DO-ACP is the paper's best method across all models
+  scoring_method: "do_acp"
+
+  # Number of experts to select per layer.
+  # null means K=k (pure pruning, paper's recommended setting).
+  # Set to 2*k for merging experiments.
+  K: null
+
+  # Grouping: round_robin, weight_cluster, router_cluster, anchor, output_cluster
+  # Only relevant when K > k. Round-robin is the paper's best grouping method.
+  grouping_method: "round_robin"
+
+  # Down-projection scaling: uniform (1/k) or proportional (score-weighted)
+  scaling_method: "uniform"
+
+# Distillation (Section 3.5)
+distillation:
+  dataset: "HuggingFaceFW/fineweb-edu"
+  total_steps: 200          # 0.3B tokens at batch=384, seq=4096
+  learning_rate: 1.0e-4
+  min_lr: 1.0e-5
+  warmup_steps: 20
+  weight_decay: 0.01
+  batch_size: 4             # per-GPU; scale with gradient accumulation
+  seq_length: 4096
+  loss_type: "forward_kl"   # forward_kl beats reverse_kl by +6.24pp
+  temperature: 1.0
